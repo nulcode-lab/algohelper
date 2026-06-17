@@ -1,4 +1,3 @@
-use gpui::InteractiveElement;
 use gpui::*;
 use gpui_component::{
     ActiveTheme, WindowExt,
@@ -8,9 +7,8 @@ use gpui_component::{
     menu::{DropdownMenu, PopupMenuItem},
     v_flex,
 };
-use std::sync::Arc;
 
-use crate::workspace::{Workspace, StudentStatus};
+use crate::workspace::Workspace;
 
 pub struct MenuBar {
     workspace: Entity<Workspace>,
@@ -46,8 +44,8 @@ impl MenuBar {
                 .separator()
                 .item({
                     let ws = workspace.clone();
-                    PopupMenuItem::new("退出").on_click(move |_, window, cx| {
-                        ws.update(cx, |ws, cx| {
+                    PopupMenuItem::new("退出").on_click(move |_, _window, cx| {
+                        ws.update(cx, |_ws, cx| {
                             cx.quit();
                         });
                     })
@@ -63,10 +61,10 @@ impl MenuBar {
             .label("学生")
             .ghost()
             .dropdown_menu(move |menu, _window, _cx| {
-                menu.item({
+                menu                .item({
                     let ws = workspace.clone();
-                    PopupMenuItem::new("刷新所有").on_click(move |_, window, cx| {
-                        ws.update(cx, |ws, cx| {
+                    PopupMenuItem::new("刷新所有").on_click(move |_, _window, cx| {
+                        ws.update(cx, |_ws, cx| {
                             // Trigger refresh for all students
                             cx.notify();
                         });
@@ -74,16 +72,19 @@ impl MenuBar {
                 })
                 .item({
                     let ws = workspace.clone();
-                    PopupMenuItem::new("清除所有").on_click(move |_, window, cx| {
+                    PopupMenuItem::new("清除所有").on_click(move |_, _window, cx| {
                         ws.update(cx, |ws, cx| {
                             ws.students.clear();
                             ws.active_index = 0;
+                            ws.activity_bar.update(cx, |bar, _| {
+                                bar.update_students(ws.students.clone(), ws.active_index);
+                            });
                             cx.notify();
                         });
                     })
                 })
                 .separator()
-                .item(PopupMenuItem::new("显示设备ID").on_click(|_, window, cx| {
+                .item(PopupMenuItem::new("显示设备ID").on_click(|_, _window, _cx| {
                     // Show device IDs in a dialog
                 }))
             })

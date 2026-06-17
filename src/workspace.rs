@@ -38,7 +38,7 @@ pub struct Workspace {
     pub(super) show_dialog: bool,
     pub(super) dialog_editor: Option<Entity<InputState>>,
     menu_bar: AnyView,
-    activity_bar: Entity<ActivityBar>,
+    pub(super) activity_bar: Entity<ActivityBar>,
 }
 
 impl Workspace {
