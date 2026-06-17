@@ -9,6 +9,8 @@ use gpui_component::{
     h_flex, v_flex,
 };
 use crate::api::code_fetch;
+use crate::menu_bar::MenuBar;
+use crate::panels::activity_bar::{ActivityBar, ActivityBarEvent};
 use crate::views::{tab_bar, student_tab};
 
 actions!(app_actions, [CloseTab, Quit]);
@@ -35,10 +37,12 @@ pub struct Workspace {
     pub active_index: usize,
     pub(super) show_dialog: bool,
     pub(super) dialog_editor: Option<Entity<InputState>>,
+    menu_bar: AnyView,
+    activity_bar: Entity<ActivityBar>,
 }
 
 impl Workspace {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut config = LanguageConfig::new(
             "cpp",
             tree_sitter_cpp::LANGUAGE.into(),
@@ -55,11 +59,37 @@ impl Workspace {
         gpui_component::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
 
+        let workspace_entity = cx.entity();
+        let menu_bar = cx
+            .new(|cx| MenuBar::new(workspace_entity.clone(), cx))
+            .into();
+
+        let activity_bar = cx.new(|cx| ActivityBar::new(cx));
+
+        cx.subscribe_in(
+            &activity_bar,
+            window,
+            move |this: &mut Workspace, _entity, event: &ActivityBarEvent, _window, cx: &mut Context<Workspace>| {
+                match event {
+                    ActivityBarEvent::ItemSelected(_item_id) => {
+                        cx.notify();
+                    }
+                    ActivityBarEvent::StudentSelected(index) => {
+                        this.active_index = *index;
+                        cx.notify();
+                    }
+                }
+            },
+        )
+        .detach();
+
         Self {
             students: Vec::new(),
             active_index: 0,
             show_dialog: false,
             dialog_editor: None,
+            menu_bar,
+            activity_bar,
         }
     }
 
@@ -83,6 +113,11 @@ impl Workspace {
             editor,
         });
         self.active_index = self.students.len() - 1;
+
+        self.activity_bar.update(cx, |bar, _| {
+            bar.update_students(self.students.clone(), self.active_index);
+        });
+
         cx.notify();
     }
 
@@ -96,6 +131,11 @@ impl Workspace {
         } else {
             self.active_index = 0;
         }
+
+        self.activity_bar.update(cx, |bar, _| {
+            bar.update_students(self.students.clone(), self.active_index);
+        });
+
         cx.notify();
     }
 
@@ -177,79 +217,90 @@ impl Render for Workspace {
                                         .text_color(cx.theme().foreground)
                                         .child("AlgoHelper"),
                                 )
+                                .child(self.menu_bar.clone())
                                 .child(div().flex_1()),
                         ),
                     )
                     .child(
-                        v_flex()
+                        h_flex()
                             .flex_1()
-                            .size_full()
+                            .w_full()
                             .overflow_hidden()
-                            .child({
-                                if !self.students.is_empty() {
-                                    tab_bar::tab_bar(
-                                        &self.students,
-                                        self.active_index,
-                                        {
-                                            let this = this.clone();
-                                            move |i, _window, cx| {
-                                                this.update(cx, |this, cx| {
-                                                    this.active_index = i;
-                                                    cx.notify();
-                                                });
-                                            }
-                                        },
-                                        {
-                                            let this = this.clone();
-                                            move |i, _window, cx| {
-                                                this.update(cx, |this, cx| {
-                                                    this.remove_student(i, cx);
-                                                });
-                                            }
-                                        },
-                                        {
-                                            let this = this.clone();
-                                            move |window, cx| {
-                                                this.update(cx, |this, cx| {
-                                                    this.show_dialog = true;
-                                                    let editor = cx.new(|cx| {
-                                                        InputState::new(window, cx)
-                                                            .placeholder("输入6位设备ID")
-                                                            .line_number(false)
-                                                    });
-                                                    this.dialog_editor = Some(editor);
-                                                    cx.notify();
-                                                });
-                                            }
-                                        },
-                                        cx,
-                                    )
-                                    .into_any_element()
-                                } else {
-                                    div().into_any_element()
-                                }
-                            })
-                            .child(if self.students.is_empty() {
-                                div()
-                                    .id("empty-state")
+                            .child(self.activity_bar.clone())
+                            .child(
+                                v_flex()
+                                    .flex_1()
                                     .size_full()
-                                    .flex()
-                                    .flex_col()
-                                    .items_center()
-                                    .justify_center()
-                                    .bg(cx.theme().background)
-                                    .child(
+                                    .overflow_hidden()
+                                    .child({
+                                        if !self.students.is_empty() {
+                                            tab_bar::tab_bar(
+                                                &self.students,
+                                                self.active_index,
+                                                {
+                                                    let this = this.clone();
+                                                    move |i, _window, cx| {
+                                                        this.update(cx, |this, cx| {
+                                                            this.active_index = i;
+                                                            this.activity_bar.update(cx, |bar, _| {
+                                                                bar.update_students(this.students.clone(), this.active_index);
+                                                            });
+                                                            cx.notify();
+                                                        });
+                                                    }
+                                                },
+                                                {
+                                                    let this = this.clone();
+                                                    move |i, _window, cx| {
+                                                        this.update(cx, |this, cx| {
+                                                            this.remove_student(i, cx);
+                                                        });
+                                                    }
+                                                },
+                                                {
+                                                    let this = this.clone();
+                                                    move |window, cx| {
+                                                        this.update(cx, |this, cx| {
+                                                            this.show_dialog = true;
+                                                            let editor = cx.new(|cx| {
+                                                                InputState::new(window, cx)
+                                                                    .placeholder("输入6位设备ID")
+                                                                    .line_number(false)
+                                                            });
+                                                            this.dialog_editor = Some(editor);
+                                                            cx.notify();
+                                                        });
+                                                    }
+                                                },
+                                                cx,
+                                            )
+                                            .into_any_element()
+                                        } else {
+                                            div().into_any_element()
+                                        }
+                                    })
+                                    .child(if self.students.is_empty() {
                                         div()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child("点击 + 添加学生设备ID"),
-                                    )
-                                    .into_any_element()
-                            } else if self.active_index < self.students.len() {
-                                student_tab::student_tab(&self.students[self.active_index], cx)
-                                    .into_any_element()
-                            } else {
-                                div().into_any_element()
-                            }),
+                                            .id("empty-state")
+                                            .size_full()
+                                            .flex()
+                                            .flex_col()
+                                            .items_center()
+                                            .justify_center()
+                                            .bg(cx.theme().background)
+                                            .child(
+                                                div()
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .child("点击 + 添加学生设备ID"),
+                                            )
+                                            .into_any_element()
+                                    } else if self.active_index < self.students.len() {
+                                        student_tab::student_tab(&self.students[self.active_index], cx)
+                                            .into_any_element()
+                                    } else {
+                                        div().into_any_element()
+                                    }),
+                            ),
                     ),
             )
             .when(self.show_dialog, |this| {
