@@ -131,6 +131,14 @@ impl ActivityBar {
                         el.bg(cx.theme().secondary_hover)
                     })
                     .hover(|s: StyleRefinement| s.bg(cx.theme().secondary_hover))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _window, cx| {
+                            this.active_student_index = i;
+                            cx.emit(ActivityBarEvent::StudentSelected(i));
+                            cx.notify();
+                        }),
+                    )
                     .child(
                         div()
                             .text_xs()
