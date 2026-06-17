@@ -336,11 +336,7 @@ pub fn run(mut app: Application) {
 
         cx.spawn(async move |cx| {
             let window_options = WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some(SharedString::from("AlgoHelper")),
-                    appears_transparent: false,
-                    ..Default::default()
-                }),
+                titlebar: Some(TitleBar::title_bar_options()),
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                     Point::new(px(100.), px(100.)),
                     Size::new(px(900.), px(700.)),
