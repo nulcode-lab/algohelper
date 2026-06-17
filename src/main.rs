@@ -3,6 +3,7 @@
 mod api;
 mod http_client;
 mod menu_bar;
+mod panels;
 mod views;
 mod workspace;
 
